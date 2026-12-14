@@ -1,11 +1,15 @@
+#include "utils.h"
 #include <arpa/inet.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <time.h>
 #include <unistd.h>
+int main(int argc, char *argv[]) {
 
-int main(void) {
+  double snr_db = (argc > 1) ? atof(argv[1]) : 10.0;
+  srand((unsigned)time(NULL));
 
   int fd = socket(AF_INET, SOCK_DGRAM, 0);
 
@@ -34,12 +38,12 @@ int main(void) {
 
   printf("Mesaj bekleniyor...\n");
 
-  uint8_t buf[2048];
+  double samples[512];
 
   while (1) {
 
-    memset(&buf, 0, sizeof(buf));
-    ssize_t rec = recvfrom(fd, buf, sizeof(buf) - 1, 0, NULL, NULL);
+    memset(&samples, 0, sizeof(samples));
+    ssize_t rec = recvfrom(fd, samples, sizeof(samples), 0, NULL, NULL);
 
     if (rec < 0) {
       perror("recvfrom");
@@ -47,13 +51,12 @@ int main(void) {
       return 1;
     }
 
-    buf[rec] = '\0';
-
     printf("Gelen byte sayisi: %zd\n", rec);
-    printf("Gelen mesaj: %s\n", buf);
 
     if (rec > 0) {
-      ssize_t send = sendto(fd, buf, (size_t)rec, 0,
+      size_t nsamples = (size_t)rec / sizeof(double);
+      add_awgn(samples, nsamples, snr_db);
+      ssize_t send = sendto(fd, samples, (size_t)rec, 0,
                             (struct sockaddr *)&sup_addr, sizeof(sup_addr));
       if (send < 0) {
         perror("sendto");
